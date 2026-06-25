@@ -23,6 +23,9 @@ export const IconReceive = ({ size, strokeWidth }: P) => (
 export const IconActivity = ({ size, strokeWidth }: P) => (
   <svg {...base(size, strokeWidth)}><polyline points="3 12 7 12 10 4 14 20 17 12 21 12" /></svg>
 );
+export const IconGlobe = ({ size, strokeWidth }: P) => (
+  <svg {...base(size, strokeWidth)}><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" /></svg>
+);
 export const IconHome = ({ size, strokeWidth }: P) => (
   <svg {...base(size, strokeWidth)}><path d="M4 11l8-7 8 7" /><path d="M6 10v9h12v-9" /></svg>
 );

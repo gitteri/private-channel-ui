@@ -148,7 +148,7 @@ button { font-family: inherit; }
 /* Admin recent-activity list (rows are links to the explorer) */
 .act-list { display: flex; flex-direction: column; }
 a.act-row { text-decoration: none; color: inherit; }
-a.act-row:hover { background: var(--hover, #f7f7fb); }
+a.act-row:hover, button.act-row:not(.static):hover { background: var(--hover, #f7f7fb); }
 .act-badge { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .act-badge.recv, .act-badge.received { background: var(--pos-weak); color: var(--pos); }
 .act-badge.sent, .act-badge.transfer { background: #f3eefe; color: var(--accent); }
@@ -171,6 +171,7 @@ a.act-row, button.act-row, .act-row.static { background: none; border: none; bor
 .persp-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .persp-tab .avatar.sm { width: 18px; height: 18px; font-size: 9px; }
 .persp-note { font-size: 13px; color: var(--muted); margin-bottom: 14px; padding: 10px 14px; background: #f6f7fb; border-radius: 10px; }
+.persp-note-public { background: #fff4ed; color: #9a4a17; border: 1px solid #f6d8c4; }
 .tx-detail { margin-bottom: 16px; }
 .pill-ok { background: var(--pos-weak); color: var(--pos); }
 .pill-sealed { background: #eceef3; color: var(--muted); }

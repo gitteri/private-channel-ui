@@ -114,6 +114,7 @@ export default function App() {
             perspective={perspective}
             setPerspective={setPerspective}
             selectedSignature={explorerSig}
+            openTx={openTx}
           />
         ) : (
           // key by persona so switching accounts resets phone state (screen,

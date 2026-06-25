@@ -8,7 +8,8 @@ import { USER_PERSONAS, type PersonaId } from '../config';
 //   #/explorer/<perspective>/<signature>
 
 export type Nav = 'admin' | PersonaId | 'explorer';
-export type Perspective = 'admin' | PersonaId;
+// 'public' = an outside observer with no key (the general public / mainnet world).
+export type Perspective = 'admin' | PersonaId | 'public';
 
 export interface RouteState {
   nav: Nav;
@@ -18,7 +19,8 @@ export interface RouteState {
 
 const PERSONA_IDS = USER_PERSONAS.map((p) => p.id) as string[];
 const isPersona = (s: string): s is PersonaId => PERSONA_IDS.includes(s);
-const asPerspective = (s: string | undefined): Perspective => (s === 'admin' || (s && isPersona(s)) ? (s as Perspective) : 'admin');
+const asPerspective = (s: string | undefined): Perspective =>
+  s === 'admin' || s === 'public' || (s && isPersona(s)) ? (s as Perspective) : 'admin';
 
 export function parseHash(hash: string): RouteState {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);

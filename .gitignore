@@ -4,3 +4,6 @@ dist
 .env.local
 *.log
 .DS_Store
+
+# TS incremental build artifact
+tsconfig.tsbuildinfo
