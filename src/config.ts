@@ -1,10 +1,12 @@
 import { address, type Address } from '@solana/kit';
 
 // ── Deployment constants (devnet + our SPC stack) ──────────────────────────────
-// Guarded so the module also imports cleanly under plain node (headless tests),
-// where import.meta.env is undefined.
+// Vite's import.meta.env in the browser; fall back to process.env under node
+// (headless scripts run with `tsx --env-file=.env` so they pick up the same
+// VITE_ vars, e.g. the devnet RPC, instead of the rate-limited public endpoint).
+const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const env: Record<string, string | undefined> =
-  (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? nodeEnv ?? {};
 
 export const DEVNET_RPC: string = env.VITE_DEVNET_RPC ?? 'https://api.devnet.solana.com';
 // SPC gateway (channel). The browser calls it directly; account-gated reads

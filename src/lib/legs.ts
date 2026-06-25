@@ -20,10 +20,10 @@ const ESCROW = ESCROW_PROGRAM as string;
 // misses, so a still-pending release is re-checked on the next open.
 const legCache = new Map<string, DevnetLeg>();
 
-export async function findDevnetLeg(owner: string, amountUi: number): Promise<DevnetLeg | null> {
+export async function findDevnetLeg(owner: string, amountUi: number, fresh = false): Promise<DevnetLeg | null> {
   const key = `${owner}:${amountUi}`;
   const hit = legCache.get(key);
-  if (hit) return hit;
+  if (hit && !fresh) return hit;
   const ata = await devnetZusdAta(owner as never);
   let sigs: readonly { signature: string; blockTime: bigint | null }[];
   try {

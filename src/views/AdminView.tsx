@@ -3,7 +3,9 @@ import { USER_PERSONAS, personaInitials, type PersonaId } from '../config';
 import { formatZusd, channelZusdAta, devnetZusdAta, fetchZusdBalance } from '../lib/token';
 import { issueZusd, fundUser, transferInChannel, withdrawToDevnet } from '../lib/actions';
 import { explorerTxUrl, explorerAddressUrl } from '../lib/explorer';
-import { channelRpc, devnetRpc } from '../rpc';
+import { findDevnetLeg } from '../lib/legs';
+import { getTokenAccountBalanceAuthed, type AuthCtx } from '../lib/gatewayRpc';
+import { devnetRpc } from '../rpc';
 import { useAdminActivity } from '../lib/useActivity';
 import { nameForAddress, fromLabel, toLabel, formatRelTime } from '../lib/activityFormat';
 import type { PersonaSigners } from '../lib/wallets';
@@ -32,6 +34,7 @@ export default function AdminView({ signers, balances, refresh, openTx }: Props)
   const [step, setStep] = useState<Step>('form');
   const [sig, setSig] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [releaseSig, setReleaseSig] = useState<string | null>(null);
 
   const owners = [signers.admin.address, ...USER_PERSONAS.map((p) => signers[p.id].address)];
   const { items: activity, loading: activityLoading } = useAdminActivity(signers.admin, owners);
@@ -48,17 +51,21 @@ export default function AdminView({ signers, balances, refresh, openTx }: Props)
     setStep('form');
     setSig(null);
     setErr(null);
+    setReleaseSig(null);
   };
   const close = () => {
     if (busy) return;
     setModal(null);
   };
 
-  const waitForChannelCredit = async (before: number, timeoutMs = 35000) => {
+  const waitForChannelCredit = async (before: number, timeoutMs = 45000) => {
     const ata = await channelZusdAta(signers.admin.address);
+    // Read with the operator token: gateway enforcement rejects unauthed channel
+    // reads (401), which would make this never see the credit and just time out.
+    const ctx: AuthCtx = { signer: signers.admin, personaId: 'admin' };
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
-      if ((await fetchZusdBalance(channelRpc, ata)) > before) return;
+      if ((await getTokenAccountBalanceAuthed(ata, ctx)) > before) return;
       await new Promise((r) => setTimeout(r, 1500));
     }
   };
@@ -92,9 +99,12 @@ export default function AdminView({ signers, balances, refresh, openTx }: Props)
         refresh();
       } else if (modal.kind === 'withdraw') {
         const before = balances.admin?.devnet ?? 0;
-        setSig(await withdrawToDevnet(signers.admin, signers.admin, ui));
+        await withdrawToDevnet(signers.admin, signers.admin, ui);
         setStep('crediting');
         await waitForDevnetCredit(before);
+        // Link to the actual on-chain release tx, not the address page.
+        const leg = await findDevnetLeg(signers.admin.address, ui, true).catch(() => null);
+        setReleaseSig(leg?.signature ?? null);
         setStep('done');
         refresh();
       } else {
@@ -222,10 +232,15 @@ export default function AdminView({ signers, balances, refresh, openTx }: Props)
                 )}
 
                 {modal.kind === 'deposit' && (step === 'crediting' || step === 'done') && (
-                  <div className={`tx-step ${step === 'crediting' ? 'active' : 'done'}`}>
-                    <span className="tx-ic">{step === 'crediting' ? <span className="spinner" /> : '✓'}</span>
-                    <span>{step === 'crediting' ? 'Operator crediting channel reserves…' : 'Channel reserves credited'}</span>
-                  </div>
+                  <>
+                    <div className={`tx-step ${step === 'crediting' ? 'active' : 'done'}`}>
+                      <span className="tx-ic">{step === 'crediting' ? <span className="spinner" /> : '✓'}</span>
+                      <span>{step === 'crediting' ? 'Waiting for devnet finalization, then crediting…' : 'Channel reserves credited'}</span>
+                    </div>
+                    {step === 'crediting' && (
+                      <div className="tx-hint">The channel credits the moment the deposit finalizes on devnet (~15–30s). Held for finalization so a reorg can't create unbacked funds.</div>
+                    )}
+                  </>
                 )}
 
                 {modal.kind === 'withdraw' && (step === 'crediting' || step === 'done') && (
@@ -234,9 +249,11 @@ export default function AdminView({ signers, balances, refresh, openTx }: Props)
                       <span className="tx-ic">{step === 'crediting' ? <span className="spinner" /> : '✓'}</span>
                       <span>{step === 'crediting' ? 'Operator releasing to devnet…' : 'Released to devnet treasury'}</span>
                     </div>
-                    <a className="tx-link" href={explorerAddressUrl(signers.admin.address)} target="_blank" rel="noreferrer">
-                      View treasury on Solana Explorer ↗
-                    </a>
+                    {(releaseSig || step === 'done') && (
+                      <a className="tx-link" href={releaseSig ? explorerTxUrl(releaseSig) : explorerAddressUrl(signers.admin.address)} target="_blank" rel="noreferrer">
+                        {releaseSig ? 'View release on Solana Explorer ↗' : 'View treasury on Solana Explorer ↗'}
+                      </a>
+                    )}
                   </>
                 )}
 

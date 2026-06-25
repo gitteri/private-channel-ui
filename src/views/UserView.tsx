@@ -3,7 +3,8 @@ import { USER_PERSONAS, personaInitials, type PersonaId } from '../config';
 import { formatZusd, devnetZusdAta, fetchZusdBalance } from '../lib/token';
 import { transferInChannel, withdrawToDevnet } from '../lib/actions';
 import { devnetRpc } from '../rpc';
-import { explorerAddressUrl } from '../lib/explorer';
+import { explorerAddressUrl, explorerTxUrl } from '../lib/explorer';
+import { findDevnetLeg } from '../lib/legs';
 import { useUserActivity } from '../lib/useActivity';
 import { nameForAddress, formatRelTime } from '../lib/activityFormat';
 import { STRINGS } from '../lib/i18n';
@@ -36,6 +37,7 @@ export default function UserView({ personaId, signers, balances, refresh, openTx
   const [lastSent, setLastSent] = useState<{ amount: number; to: string; kind: 'sent' | 'withdrawn' } | null>(null);
   const [wstep, setWstep] = useState<WithdrawStep>('form');
   const [werr, setWerr] = useState<string | null>(null);
+  const [releaseSig, setReleaseSig] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const stub = (m: string) => {
     setToast(m);
@@ -84,6 +86,10 @@ export default function UserView({ personaId, signers, balances, refresh, openTx
       await withdrawToDevnet(signers[personaId], signers.admin, ui);
       setWstep('releasing');
       await waitForDevnetCredit(before);
+      // Link the success screen straight to the on-chain release tx (the
+      // separate escrow transaction the operator submits), not the address page.
+      const leg = await findDevnetLeg(address, ui, true).catch(() => null);
+      setReleaseSig(leg?.signature ?? null);
       setLastSent({ amount: ui, to: '', kind: 'withdrawn' });
       setAmount('');
       setScreen('sent');
@@ -319,7 +325,7 @@ export default function UserView({ personaId, signers, balances, refresh, openTx
                       {lastSent.kind === 'withdrawn' ? t.withdrawnTo : t.sentTo(lastSent.to)}
                     </div>
                     {lastSent.kind === 'withdrawn' && (
-                      <a className="tx-link" href={explorerAddressUrl(address)} target="_blank" rel="noreferrer" style={{ marginTop: 10 }}>
+                      <a className="tx-link" href={releaseSig ? explorerTxUrl(releaseSig) : explorerAddressUrl(address)} target="_blank" rel="noreferrer" style={{ marginTop: 10 }}>
                         {t.viewExplorer}
                       </a>
                     )}
