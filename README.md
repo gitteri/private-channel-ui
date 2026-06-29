@@ -52,7 +52,9 @@ Copy `.env.example` to `.env`. Only the admin key is required; the rest default 
 
 ### Personas
 
-The admin persona is the ZUSD mint authority (loaded from `.env`). The three users are ed25519 keypairs generated in the browser and persisted in `localStorage` (per browser; resettable). They start with no devnet SOL, so the admin sponsors their devnet ATA when they withdraw.
+The admin persona is the ZUSD mint authority (loaded from `.env`). The three users (Ava / Hugo / Sofía) are **deterministic**: each key is derived from a fixed seed (`SHA-256("spc-demo-persona-v1:<id>")`), so every visitor, on any browser or device, gets the same three personas. That makes the hosted demo a shared, pre-funded showcase rather than an empty per-visitor sandbox: open the link and the personas already have balances and history. Bump the seed version in `src/lib/wallets.ts` to rotate all three keys at once.
+
+The flip side is shared mutable state: anyone can move a persona's balance and everyone sees it. To pre-fund the personas and seed some cross-persona activity, run `scripts/seed-demo.ts` (below) with the admin key in `.env`; it's safe to re-run to top everyone back up. The personas hold no devnet SOL, so the admin sponsors their devnet ATA when they withdraw.
 
 ## Verification scripts
 

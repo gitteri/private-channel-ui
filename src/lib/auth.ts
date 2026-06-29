@@ -18,7 +18,10 @@ interface CachedToken {
   exp: number;
 }
 
-const TOKEN_PREFIX = 'spc-ui:auth-token:';
+// Bump the suffix to invalidate cached tokens whenever the persona keys rotate
+// (e.g. the deterministic-persona seed in wallets.ts changes) so a returning
+// visitor doesn't reuse a token linked to a now-stale wallet.
+const TOKEN_PREFIX = 'spc-ui:auth-token:v2:';
 
 // localStorage in the browser, in-memory fallback under node (headless tests).
 const mem = new Map<string, string>();

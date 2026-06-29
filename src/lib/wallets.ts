@@ -1,39 +1,27 @@
-import { createKeyPairSignerFromBytes, type KeyPairSigner } from '@solana/kit';
+import {
+  createKeyPairSignerFromBytes,
+  createKeyPairSignerFromPrivateKeyBytes,
+  type KeyPairSigner,
+} from '@solana/kit';
 import { ADMIN_SECRET_KEY, USER_PERSONAS, type PersonaId } from '../config';
 
-const LS_PREFIX = 'spc-ui:wallet:';
+// The three user personas are deterministic: their keys are derived from a fixed
+// seed so every visitor (any browser, any device) gets the SAME Ava/Hugo/Sofía.
+// That makes this a shared, pre-funded showcase rather than a fresh empty demo
+// per visitor. Bump the version to rotate all persona keys at once.
+const PERSONA_SEED_VERSION = 'spc-demo-persona-v1';
 
-// Generate a persistable ed25519 keypair as a 64-byte secret key (seed||pubkey),
-// the same layout Solana CLI keypair files use. Uses extractable Web Crypto keys
-// so we can store the bytes in localStorage.
-async function generateKeypairBytes(): Promise<Uint8Array> {
-  const kp = (await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])) as CryptoKeyPair;
-  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey));
-  const seed = pkcs8.slice(pkcs8.length - 32); // last 32 bytes of the PKCS8 DER = the ed25519 seed
-  const pub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
-  const out = new Uint8Array(64);
-  out.set(seed, 0);
-  out.set(pub, 32);
-  return out;
-}
-
-function loadStoredBytes(id: PersonaId): Uint8Array | null {
-  const raw = localStorage.getItem(LS_PREFIX + id);
-  if (!raw) return null;
-  try {
-    return Uint8Array.from(JSON.parse(raw) as number[]);
-  } catch {
-    return null;
-  }
-}
-
-function storeBytes(id: PersonaId, bytes: Uint8Array): void {
-  localStorage.setItem(LS_PREFIX + id, JSON.stringify(Array.from(bytes)));
+// SHA-256("<version>:<id>") → 32-byte ed25519 private-key seed. Deterministic, so
+// the same id always yields the same keypair across browsers.
+async function derivePrivateKeySeed(id: PersonaId): Promise<Uint8Array> {
+  const material = new TextEncoder().encode(`${PERSONA_SEED_VERSION}:${id}`);
+  const digest = await crypto.subtle.digest('SHA-256', material);
+  return new Uint8Array(digest);
 }
 
 export type PersonaSigners = Record<PersonaId, KeyPairSigner>;
 
-// admin = the ZUSD mint authority (from env). users = generated + persisted.
+// admin = the ZUSD mint authority (from env). users = deterministic from seed.
 export async function loadPersonaSigners(): Promise<PersonaSigners> {
   if (!ADMIN_SECRET_KEY) {
     throw new Error('VITE_ADMIN_SECRET_KEY is not set (the ZUSD mint authority keypair).');
@@ -43,18 +31,8 @@ export async function loadPersonaSigners(): Promise<PersonaSigners> {
 
   const signers = { admin } as PersonaSigners;
   for (const p of USER_PERSONAS) {
-    let bytes = loadStoredBytes(p.id);
-    if (!bytes) {
-      bytes = await generateKeypairBytes();
-      storeBytes(p.id, bytes);
-    }
-    signers[p.id] = await createKeyPairSignerFromBytes(bytes);
+    const seed = await derivePrivateKeySeed(p.id);
+    signers[p.id] = await createKeyPairSignerFromPrivateKeyBytes(seed);
   }
   return signers;
-}
-
-// Reset a user persona's keypair (regenerate). Admin is fixed (env).
-export function resetUserWallet(id: PersonaId): void {
-  if (id === 'admin') return;
-  localStorage.removeItem(LS_PREFIX + id);
 }
